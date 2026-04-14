@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Carbon Footprint - Alt Protein</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #f7f4ef;
+    font-family: 'DM Sans', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 32px 16px;
+  }
+
+  .card {
+    background: #ffffff;
+    border-radius: 20px;
+    box-shadow: 0 4px 32px rgba(0,0,0,0.08);
+    padding: 36px 40px 28px;
+    width: 100%;
+    max-width: 820px;
+  }
+
+  .chart-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 20px;
+    color: #1a1a1a;
+    margin-bottom: 4px;
+  }
+
+  .chart-subtitle {
+    font-size: 13px;
+    color: #888;
+    margin-bottom: 24px;
+    font-weight: 400;
+  }
+
+  #chart {
+    width: 100%;
+    height: 420px;
+  }
+
+  .mode-label {
+    text-align: center;
+    font-size: 12px;
+    color: #aaa;
+    margin-top: 10px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    font-weight: 500;
+    height: 18px;
+    transition: opacity 0.3s;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="chart-title">Carbon Footprint of Alternative Proteins</div>
+  <div class="chart-subtitle">kg CO&#8322;e per kg product &mdash; scatter of individual products &amp; category average</div>
+  <div id="chart"></div>
+  <div class="mode-label" id="modeLabel">Scatter View</div>
+</div>
+
+<script>
+const chart = echarts.init(document.getElementById('chart'));
+
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const rawData = {
+  'Plant-based': {
+    patty:  [1.56, 2.10, 1.89, 2.34, 1.72, 2.55, 1.45, 2.01, 1.67, 2.23],
+    minced: [1.23, 1.67, 1.34, 1.89, 1.45, 2.00, 1.55, 1.78, 1.30, 1.60]
+  },
+  'Mycoprotein': {
+    patty:  [2.89, 3.12, 2.76, 3.45, 3.01, 2.95, 3.20, 2.88],
+    minced: [2.45, 2.78, 2.60, 3.00, 2.55, 2.90, 2.70, 2.80],
+    protein:[2.65, 2.82, 3.10, 2.74, 2.93]
+  },
+  'Cultivated': {
+    cultivated: [1.896, 2.235, 1.891, 3.84, 2.2, 2.48]
+  }
+};
+
+const categories = ['Plant-based', 'Mycoprotein', 'Cultivated'];
+
+const colors = {
+  'Plant-based-patty':  '#4a9e6b',
+  'Plant-based-minced': '#82c99d',
+  'Mycoprotein-patty':  '#7b5ea7',
+  'Mycoprotein-minced': '#b39dcc',
+  'Mycoprotein-protein':'#7b5ea7',
+  'Cultivated':         '#d4845a'
+};
+
+// Compute per-category average across all sub-types
+function catAvg(catName) {
+  const vals = Object.values(rawData[catName]).flat();
+  return vals.reduce((a,b)=>a+b,0) / vals.length;
+}
+
+const averages = categories.map(c => +catAvg(c).toFixed(3));
+
+// ── SHARED Y-AXIS CONFIG ──────────────────────────────────────────────────────
+const sharedYAxis = {
+  type: 'value',
+  name: 'kg CO\u2082e / kg product',
+  nameLocation: 'middle',
+  nameGap: 52,
+  nameTextStyle: {
+    fontFamily: 'DM Sans',
+    fontSize: 12,
+    color: '#666',
+    fontWeight: 500
+  },
+  min: 0,
+  max: 5,
+  interval: 1,
+  axisLine: { show: false },
+  axisTick: { show: false },
+  splitLine: {
+    lineStyle: { color: '#ececec', type: 'dashed' }
+  },
+  axisLabel: {
+    fontFamily: 'DM Sans',
+    fontSize: 11,
+    color: '#999',
+    formatter: '{value}'
+  }
+};
+
+// ── SHARED X-AXIS STYLE (applied to both) ────────────────────────────────────
+const sharedXAxisStyle = {
+  axisLine: { show: false },
+  axisTick: { show: false },
+  axisLabel: {
+    fontFamily: 'DM Sans',
+    fontSize: 12,
+    color: '#555',
+    fontWeight: 500
+  },
+  splitLine: { show: false }
+};
+
+// ── SHARED GRID ───────────────────────────────────────────────────────────────
+const sharedGrid = { top: 40, bottom: 56, left: 72, right: 24 };
+
+// ── SCATTER SERIES ────────────────────────────────────────────────────────────
+function jitter(catIdx) {
+  return catIdx + (Math.random() - 0.5) * 0.45;
+}
+
+function makeScatterSeries() {
+  const series = [];
+
+  // Plant-based patty (square)
+  series.push({
+    name: 'Plant-based Patty',
+    type: 'scatter',
+    symbol: 'rect',
+    symbolSize: 9,
+    itemStyle: { color: colors['Plant-based-patty'], opacity: 0.85 },
+    data: rawData['Plant-based'].patty.map(v => [jitter(0), v])
+  });
+
+  // Plant-based minced (triangle)
+  series.push({
+    name: 'Plant-based Minced',
+    type: 'scatter',
+    symbol: 'triangle',
+    symbolSize: 10,
+    itemStyle: { color: colors['Plant-based-minced'], opacity: 0.85 },
+    data: rawData['Plant-based'].minced.map(v => [jitter(0), v])
+  });
+
+  // Mycoprotein patty (square)
+  series.push({
+    name: 'Mycoprotein Patty',
+    type: 'scatter',
+    symbol: 'rect',
+    symbolSize: 9,
+    itemStyle: { color: colors['Mycoprotein-patty'], opacity: 0.85 },
+    data: rawData['Mycoprotein'].patty.map(v => [jitter(1), v])
+  });
+
+  // Mycoprotein minced (triangle)
+  series.push({
+    name: 'Mycoprotein Minced',
+    type: 'scatter',
+    symbol: 'triangle',
+    symbolSize: 10,
+    itemStyle: { color: colors['Mycoprotein-minced'], opacity: 0.85 },
+    data: rawData['Mycoprotein'].minced.map(v => [jitter(1), v])
+  });
+
+  // Mycoprotein protein (circle)
+  series.push({
+    name: 'Mycoprotein Protein',
+    type: 'scatter',
+    symbol: 'circle',
+    symbolSize: 9,
+    itemStyle: { color: colors['Mycoprotein-protein'], opacity: 0.85 },
+    data: rawData['Mycoprotein'].protein.map(v => [jitter(1), v])
+  });
+
+  // Cultivated (circle)
+  series.push({
+    name: 'Cultivated',
+    type: 'scatter',
+    symbol: 'circle',
+    symbolSize: 9,
+    itemStyle: { color: colors['Cultivated'], opacity: 0.85 },
+    data: rawData['Cultivated'].cultivated.map(v => [jitter(2), v])
+  });
+
+  return series;
+}
+
+// ── SCATTER OPTION ────────────────────────────────────────────────────────────
+function getScatterOption() {
+  return {
+    animation: true,
+    animationDuration: 800,
+    grid: sharedGrid,
+    legend: {
+      top: 10,
+      right: 24,
+      itemWidth: 10,
+      itemHeight: 10,
+      textStyle: { fontFamily: 'DM Sans', fontSize: 11, color: '#666' }
+    },
+    tooltip: {
+      trigger: 'item',
+      formatter: p => `<b>${p.seriesName}</b><br/>CO\u2082e: ${p.value[1].toFixed(3)} kg`,
+      textStyle: { fontFamily: 'DM Sans', fontSize: 12 }
+    },
+    xAxis: {
+      ...sharedXAxisStyle,
+      type: 'value',
+      min: -0.5,
+      max: 2.5,
+      interval: 1,
+      axisLabel: {
+        ...sharedXAxisStyle.axisLabel,
+        formatter: v => {
+          const map = { 0: 'Plant-based', 1: 'Mycoprotein', 2: 'Cultivated' };
+          return map[v] !== undefined ? map[v] : '';
+        }
+      }
+    },
+    yAxis: { ...sharedYAxis },
+    series: makeScatterSeries()
+  };
+}
+
+// ── BAR OPTION ────────────────────────────────────────────────────────────────
+function getBarOption() {
+  return {
+    animation: true,
+    animationDuration: 800,
+    grid: sharedGrid,
+    tooltip: {
+      trigger: 'axis',
+      formatter: p => `<b>${p[0].name}</b><br/>Avg CO\u2082e: ${p[0].value.toFixed(3)} kg`,
+      textStyle: { fontFamily: 'DM Sans', fontSize: 12 }
+    },
+    xAxis: {
+      ...sharedXAxisStyle,
+      type: 'category',
+      data: categories,
+      boundaryGap: true
+    },
+    yAxis: { ...sharedYAxis },
+    series: [
+      {
+        type: 'bar',
+        barWidth: '42%',
+        data: categories.map((c, i) => ({
+          value: averages[i],
+          itemStyle: {
+            color: i === 0 ? colors['Plant-based-patty']
+                 : i === 1 ? colors['Mycoprotein-patty']
+                 :            colors['Cultivated'],
+            borderRadius: [6, 6, 0, 0]
+          }
+        })),
+        label: {
+          show: true,
+          position: 'top',
+          formatter: p => p.value.toFixed(2),
+          fontFamily: 'DM Sans',
+          fontSize: 12,
+          fontWeight: 600,
+          color: '#444'
+        }
+      }
+    ]
+  };
+}
+
+// ── AUTO LOOP ─────────────────────────────────────────────────────────────────
+let isScatter = true;
+const label = document.getElementById('modeLabel');
+
+function switchView() {
+  isScatter = !isScatter;
+  label.textContent = isScatter ? 'Scatter View' : 'Bar Chart View';
+  chart.setOption(isScatter ? getScatterOption() : getBarOption(), true);
+}
+
+chart.setOption(getScatterOption());
+label.textContent = 'Scatter View';
+
+setInterval(switchView, 4000);
+
+window.addEventListener('resize', () => chart.resize());
+</script>
+</body>
+</html>
